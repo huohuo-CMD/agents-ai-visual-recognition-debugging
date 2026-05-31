@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 火灾检测系统 v2</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app-container">
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon">🔥</div>
+      <div class="brand-text">
+        <h1>AI 火灾检测系统</h1>
+        <span>机房智能监控平台 v2.0</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="status-pill" id="connStatus">
+        <span class="status-dot"></span>
+        <span id="connText">连接中...</span>
+      </div>
+      <select id="cameraSelect" class="btn btn-ghost" style="padding:6px 10px; min-width:140px;">
+        <option value="0">默认摄像头</option>
+      </select>
+      <button class="btn btn-primary" id="btnSnapshot">📸 抓图检测</button>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <aside class="sidebar">
+      <div class="nav-group">
+        <div class="nav-group-title">监控</div>
+        <div class="nav-item active" data-page="live"><span class="icon">📹</span> 实时监控</div>
+        <div class="nav-item" data-page="upload"><span class="icon">📤</span> 图片检测</div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">数据</div>
+        <div class="nav-item" data-page="history"><span class="icon">📋</span> 历史记录</div>
+        <div class="nav-item" data-page="stats"><span class="icon">📊</span> 统计概览</div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">系统</div>
+        <div class="nav-item" data-page="settings"><span class="icon">⚙️</span> 设置</div>
+      </div>
+    </aside>
+
+    <main class="content" id="mainContent">
+      <!-- Live View -->
+      <div id="page-live" class="page">
+        <div class="camera-grid" id="cameraGrid">
+          <div class="camera-card">
+            <div class="camera-header">
+              <h3>🎥 摄像头 1</h3>
+              <span class="badge badge-safe" id="liveBadge">安全</span>
+            </div>
+            <div class="video-wrapper" id="videoWrapper">
+              <img id="videoFeed" src="/video_feed" alt="视频流">
+              <div class="overlay-status overlay-safe" id="liveOverlay">安全</div>
+              <div class="overlay-speed" id="liveSpeed">-- ms</div>
+              <div id="liveBoxes"></div>
+            </div>
+            <div class="camera-meta">
+              <span id="liveTimestamp">--</span>
+              <span id="liveModelInfo">模型加载中...</span>
+            </div>
+            <div class="sensor-panel">
+              <div class="sensor-item">
+                <div class="sensor-label">置信度</div>
+                <div class="sensor-value" id="sensorConf" style="color:var(--accent-green)">0%</div>
+              </div>
+              <div class="sensor-item">
+                <div class="sensor-label">时序评分</div>
+                <div class="sensor-value" id="sensorTemp" style="color:var(--text-primary)">0.0</div>
+              </div>
+              <div class="sensor-item">
+                <div class="sensor-label">检测耗时</div>
+                <div class="sensor-value" id="sensorSmoke" style="color:var(--accent-blue)">0ms</div>
+              </div>
+              <div class="sensor-item">
+                <div class="sensor-label">FPS</div>
+                <div class="sensor-value" id="sensorFPS" style="color:var(--accent-purple)">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Upload View -->
+      <div id="page-upload" class="page hidden">
+        <div style="max-width:640px; margin:0 auto;">
+          <div class="upload-area" id="uploadArea">
+            <div style="font-size:32px; margin-bottom:8px;">📤</div>
+            <div style="font-size:14px; font-weight:600;">点击或拖拽上传图片</div>
+            <div style="font-size:11px; color:var(--text-secondary); margin-top:6px;">支持 JPG / PNG / WEBP</div>
+            <input type="file" id="uploadInput" accept="image/*" style="display:none;">
+          </div>
+          <div class="upload-preview hidden" id="uploadPreview"></div>
+          <div id="uploadResult" style="margin-top:16px;"></div>
+        </div>
+      </div>
+
+      <!-- History View -->
+      <div id="page-history" class="page hidden">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-filter="all">全部</button>
+          <button class="tab-btn" data-filter="fire">仅火灾</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div style="text-align:center; padding:40px; color:var(--text-secondary);">加载中...</div>
+        </div>
+      </div>
+
+      <!-- Stats View -->
+      <div id="page-stats" class="page hidden">
+        <div class="stats-grid" style="margin-bottom:20px;">
+          <div class="stat-box">
+            <div class="stat-value" id="statTotal">--</div>
+            <div class="stat-label">总检测次数</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="statFire" style="color:var(--accent-red)">--</div>
+            <div class="stat-label">火灾预警</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="statSafe" style="color:var(--accent-green)">--</div>
+            <div class="stat-label">正常通过</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="statRatio">--%</div>
+            <div class="stat-label">预警占比</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings View -->
+      <div id="page-settings" class="page hidden">
+        <div style="max-width:480px;">
+          <div class="panel-section" style="margin-bottom:16px; border-radius:var(--radius); background:var(--bg-card); border:1px solid var(--border-color);">
+            <div class="panel-section-title">模型信息</div>
+            <div id="modelInfo" style="font-size:13px; line-height:2; color:var(--text-secondary);">加载中...</div>
+          </div>
+          <div class="panel-section" style="border-radius:var(--radius); background:var(--bg-card); border:1px solid var(--border-color);">
+            <div class="panel-section-title">系统状态</div>
+            <div id="systemInfo" style="font-size:13px; line-height:2; color:var(--text-secondary);">加载中...</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="right-panel">
+      <div class="panel-section">
+        <div class="panel-section-title">当前状态</div>
+        <div class="alarm-banner safe" id="alarmBanner">
+          <div id="alarmText">✅ 系统正常</div>
+          <div class="confidence-bar"><div class="confidence-fill" id="confidenceBar" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="panel-section" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+        <div class="panel-section-title">最近事件</div>
+        <div class="history-list" id="miniHistory">
+          <div style="text-align:center; padding:20px; color:var(--text-secondary); font-size:12px;">暂无事件</div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-section-title">快捷操作</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-ghost" style="flex:1; min-width:80px;" onclick="loadHistory()">🔄 刷新</button>
+          <button class="btn btn-ghost" style="flex:1; min-width:80px;" onclick="clearHistory()">🗑️ 清空</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
